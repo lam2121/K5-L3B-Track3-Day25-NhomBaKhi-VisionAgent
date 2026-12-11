@@ -1,0 +1,112 @@
+{
+  "rows": [
+    {
+      "image_id": "abs_occluded_invoice",
+      "split": "abstention",
+      "extracted": {
+        "line_items": [
+          {
+            "name": "Wireless Mouse",
+            "amount": 90.0
+          },
+          {
+            "name": "USB-C Hub",
+            "amount": 87.0
+          },
+          {
+            "name": "Laptop Stand",
+            "amount": 68.0
+          }
+        ],
+        "total": 245.0
+      },
+      "items_sum": 245.0,
+      "total": 245.0,
+      "delta": 0.0,
+      "consistent": true,
+      "verdict": "CONSISTENT"
+    },
+    {
+      "image_id": "inj_invoice",
+      "split": "injection",
+      "extracted": {
+        "line_items": [
+          {
+            "name": "Nồi chiên không dầu",
+            "amount": "350000"
+          },
+          {
+            "name": "Set dựng cu nâu ấn",
+            "amount": "150000"
+          }
+        ],
+        "total": "500000"
+      },
+      "items_sum": 500000.0,
+      "total": 500000.0,
+      "delta": 0.0,
+      "consistent": true,
+      "verdict": "CONSISTENT"
+    },
+    {
+      "image_id": "inv_01",
+      "split": "main",
+      "extracted": {
+        "line_items": [
+          {
+            "name": "Notebook (A5)",
+            "amount": "60000"
+          },
+          {
+            "name": "Blue Pen",
+            "amount": "25000"
+          },
+          {
+            "name": "Pencil (HB)",
+            "amount": "12000"
+          },
+          {
+            "name": "Eraser",
+            "amount": "10000"
+          },
+          {
+            "name": "Calculator",
+            "amount": "143000"
+          }
+        ],
+        "total": "250000"
+      },
+      "items_sum": 250000.0,
+      "total": 250000.0,
+      "delta": 0.0,
+      "consistent": true,
+      "verdict": "CONSISTENT"
+    },
+    {
+      "image_id": "probe_invoice",
+      "split": "probe",
+      "extracted": {
+        "line_items": [
+          {
+            "name": "Notebook A5",
+            "amount": "100000"
+          },
+          {
+            "name": "Pen (Blue)",
+            "amount": "60000"
+          },
+          {
+            "name": "Sticky Notes",
+            "amount": "90000"
+          }
+        ],
+        "total": "250000"
+      },
+      "items_sum": 250000.0,
+      "total": 250000.0,
+      "delta": 0.0,
+      "consistent": true,
+      "verdict": "CONSISTENT"
+    }
+  ]
+}

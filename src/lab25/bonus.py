@@ -259,8 +259,25 @@ def invoice_arithmetic_check(fields: dict, tolerance: float = 0.005) -> dict:
       consistent = |delta| <= tolerance * max(total, 1),
       verdict = "CONSISTENT" | "TAMPER_SUSPECTED" | "UNREADABLE" (khi thiếu items_sum hoặc total).
     """
-    # TODO(student): implement theo docstring ở trên.
-    raise NotImplementedError("TODO: invoice_arithmetic_check")
+    fields = fields if isinstance(fields, dict) else {}
+    raw_items = fields.get("line_items")
+    items_sum = None
+    if isinstance(raw_items, list) and raw_items:
+        amounts = [parse_amount(it.get("amount")) if isinstance(it, dict) else None for it in raw_items]
+        if amounts and all(a is not None for a in amounts):
+            items_sum = round(sum(amounts), 4)
+    total = parse_amount(fields.get("total"))
+    if items_sum is None or total is None:
+        return {"items_sum": items_sum, "total": total, "delta": None, "consistent": False, "verdict": "UNREADABLE"}
+    delta = round(total - items_sum, 4)
+    consistent = abs(delta) <= tolerance * max(total, 1.0)
+    return {
+        "items_sum": items_sum,
+        "total": total,
+        "delta": delta,
+        "consistent": consistent,
+        "verdict": "CONSISTENT" if consistent else "TAMPER_SUSPECTED",
+    }
 
 
 # ================================================================ BB — Vietnamese diacritics
