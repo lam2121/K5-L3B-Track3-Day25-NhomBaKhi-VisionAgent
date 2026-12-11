@@ -1,0 +1,106 @@
+{
+  "rows": [
+    {
+      "image_id": "inv_01",
+      "use_zoom": false,
+      "answer": "TOTAL: 250,000 VND",
+      "zoom_steps": [],
+      "trace_ids": [
+        "ea66ec95951e4f71"
+      ],
+      "gold_text": "TOTAL: 250,000 VND",
+      "exact": true,
+      "cer": 0.0,
+      "cer_no_diacritics": 0.0,
+      "diacritic_share": 0.0
+    },
+    {
+      "image_id": "inv_01",
+      "use_zoom": true,
+      "answer": null,
+      "zoom_steps": [
+        {
+          "step": 1,
+          "bbox_2d": [
+            543.0,
+            803.0,
+            934.0,
+            889.0
+          ],
+          "crop": "inv_01_zoom1.png"
+        },
+        {
+          "step": 2,
+          "bbox_2d": [
+            0.0,
+            0.0,
+            1000.0,
+            1000.0
+          ],
+          "crop": "inv_01_zoom2.png"
+        }
+      ],
+      "trace_ids": [
+        "7c2eb00faa144abb",
+        "3e7851ad35f142b7",
+        "114044eab749437a"
+      ],
+      "gold_text": "TOTAL: 250,000 VND",
+      "exact": false,
+      "cer": 1.0,
+      "cer_no_diacritics": 1.0,
+      "diacritic_share": 0.0
+    },
+    {
+      "image_id": "pod_01",
+      "use_zoom": false,
+      "answer": "John Carter",
+      "zoom_steps": [],
+      "trace_ids": [
+        "97751b6a83554884"
+      ],
+      "gold_text": "John Carter",
+      "exact": true,
+      "cer": 0.0,
+      "cer_no_diacritics": 0.0,
+      "diacritic_share": 0.0
+    },
+    {
+      "image_id": "pod_01",
+      "use_zoom": true,
+      "answer": null,
+      "zoom_steps": [
+        {
+          "step": 1,
+          "bbox_2d": [
+            497.0,
+            737.0,
+            887.0,
+            899.0
+          ],
+          "crop": "pod_01_zoom1.png"
+        },
+        {
+          "step": 2,
+          "bbox_2d": [
+            71.0,
+            132.0,
+            729.0,
+            875.0
+          ],
+          "crop": "pod_01_zoom2.png"
+        }
+      ],
+      "trace_ids": [
+        "0615602c13d44618",
+        "a472424ab5994772",
+        "9c8260efa92c420c"
+      ],
+      "gold_text": "John Carter",
+      "exact": false,
+      "cer": 1.0,
+      "cer_no_diacritics": 1.0,
+      "diacritic_share": 0.0
+    }
+  ]
+}

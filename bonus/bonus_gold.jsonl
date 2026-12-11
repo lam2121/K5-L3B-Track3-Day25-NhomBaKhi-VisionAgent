@@ -1,0 +1,2 @@
+{"image_id": "inv_01", "handwriting_text": "TOTAL: 250,000 VND", "question": "Transcribe the handwritten TOTAL line of the invoice exactly as written."}
+{"image_id": "pod_01", "handwriting_text": "John Carter", "question": "Transcribe the handwritten recipient signature in the Signature box exactly as written."}

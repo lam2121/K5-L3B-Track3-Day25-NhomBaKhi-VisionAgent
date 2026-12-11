@@ -130,8 +130,35 @@ def crop_norm1000(image: Image.Image, bbox_2d, min_side: int = 32) -> Image.Imag
     - vùng cắt tối thiểu min_side px mỗi chiều (mở rộng quanh tâm nếu nhỏ hơn, không vượt khỏi ảnh);
     - phóng to bằng BICUBIC giữ tỉ lệ khi cạnh ngắn < 448 px.
     """
-    # TODO(student): implement theo docstring ở trên.
-    raise NotImplementedError("TODO: crop_norm1000")
+    W, H = image.size
+    x1, y1, x2, y2 = (min(1000.0, max(0.0, float(v))) for v in bbox_2d)
+    x1, x2 = sorted((x1, x2))
+    y1, y2 = sorted((y1, y2))
+    left, right = x1 * W / 1000.0, x2 * W / 1000.0
+    top, bottom = y1 * H / 1000.0, y2 * H / 1000.0
+
+    def _expand(lo: float, hi: float, size: int) -> tuple[int, int]:
+        """Nới [lo, hi] quanh tâm cho đủ min_side px (không quá kích thước ảnh), rồi trượt vào trong ảnh."""
+        need = min(min_side, size)
+        if hi - lo < need:
+            c = (lo + hi) / 2.0
+            lo, hi = c - need / 2.0, c + need / 2.0
+        if lo < 0:
+            lo, hi = 0.0, hi - lo
+        if hi > size:
+            lo, hi = lo - (hi - size), float(size)
+        lo, hi = max(0, int(round(lo))), min(size, int(round(hi)))
+        return lo, max(hi, lo + 1)
+
+    left, right = _expand(left, right, W)
+    top, bottom = _expand(top, bottom, H)
+    crop = image.crop((left, top, right, bottom))
+    short = min(crop.size)
+    if short < 448:
+        scale = 448.0 / short
+        crop = crop.resize((max(448, math.ceil(crop.width * scale)), max(448, math.ceil(crop.height * scale))),
+                           Image.BICUBIC)
+    return crop
 
 
 def zoom_agent(client, path, image_id, question, work_dir, max_steps: int = 2, use_zoom: bool = True) -> dict:
@@ -247,8 +274,19 @@ def diacritic_cer(pred: str, gold: str) -> dict:
             = (cer - cer_no_diacritics) / cer, 0.0 nếu cer == 0}. So sánh không phân biệt hoa/thường,
     gộp khoảng trắng liên tiếp. gold rỗng -> cer = 0.0 nếu pred cũng rỗng, ngược lại 1.0.
     """
-    # TODO(student): implement theo docstring ở trên.
-    raise NotImplementedError("TODO: diacritic_cer")
+    def _norm(s: str) -> str:
+        s = unicodedata.normalize("NFC", s or "").lower()
+        return re.sub(r"\s+", " ", s).strip()
+
+    p, g = _norm(pred), _norm(gold)
+    if not g:
+        c = 0.0 if not p else 1.0
+        return {"cer": c, "cer_no_diacritics": c, "diacritic_share": 0.0}
+    cer = _edit_distance(p, g) / len(g)
+    p0, g0 = strip_diacritics(p), strip_diacritics(g)
+    cer0 = _edit_distance(p0, g0) / len(g0)
+    share = (cer - cer0) / cer if cer > 0 else 0.0
+    return {"cer": round(cer, 4), "cer_no_diacritics": round(cer0, 4), "diacritic_share": round(share, 4)}
 
 
 # ================================================================ BC — human-review routing
