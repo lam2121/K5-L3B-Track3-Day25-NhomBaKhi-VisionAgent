@@ -29,9 +29,9 @@ Mỗi thành viên sao chép mục mẫu bên dưới, đổi tiêu đề thành
 ## NguyenVanLam-2A202604115
 
 - Vai trò: Infra & Sweep Lead
-- Phần đã làm (file / commit):
-- Điều đã hiểu được:
-- Khó khăn và cách xử lý:
+- Phần đã làm (file / commit): khởi tạo repo fork public, cấu hình thông tin nhóm và phân công trong `TEAM.md`, `submission/group_info.json`, mục 0 của `submission/report.md` (`620e0f4`); viết `find_sweet_spot` trong `src/lab25/sweep.py` (`c0227a4`); dựng và duy trì endpoint `Qwen/Qwen3-VL-4B-Instruct` (4-bit NF4) trên Google Colab T4 qua `src/Colab_Host_Qwen3_VL_4B_T4.ipynb` và ngrok để cả nhóm gọi chung; chạy Token-Budget Sweep sinh `submission/token_sweep.csv` và nối trace vào `submission/raw_traces.jsonl` (`c255fae`); viết `invoice_arithmetic_check` trong `src/lab25/bonus.py` và chạy bonus BA, cập nhật `bonus/invoice.json`, `bonus/bonus_traces.jsonl` và mục BA trong `bonus/bonus_report.md` (`670db8a`). Có dùng AI (Antigravity) hỗ trợ viết code, kiểm tra git/hash chain và soạn ghi chú.
+- Điều đã hiểu được: cách host VLM 4-bit trên Colab T4 qua FastAPI + ngrok kèm `gpu_lock` để nhiều thành viên dùng chung không bị OOM; mối quan hệ giữa `max_pixels`, `visual_tokens` (91 → 777), `peak_memory_mb` (2884.3 → 3083.5 MB) và IoU để chọn sweet spot (`100352`) vừa tiết kiệm token vừa giữ box sống (IoU ≥ 0.5); cơ chế chuỗi hash (`prev_hash` / `hash`) của `raw_traces.jsonl` và `bonus_traces.jsonl` buộc cả nhóm phải `git pull` trước khi chạy model và không merge hai nhánh trace song song; ở bonus BA thấy rõ rủi ro VLM tự cộng nhẩm để điền `total` trên hoá đơn bị che (`abs_occluded_invoice`) dù prompt cấm tự tính.
+- Khó khăn và cách xử lý: lần chạy `sweep` đầu bị xung đột ở `submission/raw_traces.jsonl` do Role 4 vừa push `stress` (`96b2306`) cùng thời điểm, xử lý bằng cách huỷ merge, đặt lại về `origin/main` rồi chạy lại `sweep` nối tiếp sạch trên chuỗi hash (`c255fae`); khi làm bonus, phần `B4`/`BC` bị trùng với commit vừa đẩy của Hưng (`fb00ce0`), xử lý bằng cách reset về `fb00ce0`, bỏ phần chạy trùng cục bộ và chỉ chạy lại riêng `BA` nối tiếp vào `bonus_traces.jsonl` (`670db8a`).
 
 ## NguyenTrongKhiem-2A202604109
 
