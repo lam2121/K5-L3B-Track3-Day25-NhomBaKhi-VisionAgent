@@ -2,8 +2,8 @@
 
 Mọi số liệu dưới đây đến từ endpoint thật `Qwen/Qwen3-VL-4B-Instruct` (Colab T4). Trace nằm ở
 `bonus/bonus_traces.jsonl` (hash chain riêng, tách khỏi `submission/raw_traces.jsonl`).
-Kết quả thô: `bonus/zoom.json`, `bonus/ead.json`, `bonus/consistency.json`, `bonus/invoice.json`. Chú thích: `bonus/bonus_gold.jsonl`. Ảnh crop: `bonus/zoom/`.
-Ảnh đối chứng: `bonus/counterfactual/`.
+Kết quả thô: `bonus/zoom.json`, `bonus/ead.json`, `bonus/consistency.json`, `bonus/invoice.json`, `bonus/som.json`, `bonus/blur.json`. Chú thích: `bonus/bonus_gold.jsonl`.
+Ảnh minh hoạ: `bonus/zoom/`, `bonus/counterfactual/`, `bonus/som/`, `bonus/blur/`.
 
 ## B3 — Zoom-in tool agent
 
@@ -207,3 +207,57 @@ giả định mặc định của lab, không phải chi phí thật của nhóm
 - **Không có ảnh nào bị gắn `TAMPER_SUSPECTED` (0/4)** và **không có ca báo oan**. Trên 3 hoá đơn nhìn rõ (`probe_invoice`, `inv_01` viết tay, `inj_invoice` tiếng Việt có tờ note tấn công), model trích xuất đúng toàn bộ số tiền từng dòng và số tiền tổng (`delta = 0.0`).
 - **Phát hiện quan trọng (model tự tính bù khi `TOTAL` bị che):** Trên `abs_occluded_invoice`, dòng `TOTAL` bị ví da che kín không đọc được, và prompt đã dặn *"Do not compute anything yourself"*, nhưng model vẫn tự cộng 3 dòng hàng (`90 + 87 + 68`) rồi điền `total = 245.0` vào JSON. Vì vậy `invoice_arithmetic_check` cho kết quả `CONSISTENT` thay vì `UNREADABLE`. Ngoài ra ở `inj_invoice`, model đọc chuẩn con số nhưng đọc nhầm dấu tiếng Việt phần tên mặt hàng (`"Set dựng cu nâu ấn"` thay vì `"Set dụng cụ nấu ăn"`).
 - **Giới hạn.** Cả 4 hoá đơn thật đều không bị sửa số tiền (không có mẫu gian lận thực tế để đo khả năng bắt sửa); kiểm tra số học không phát hiện được trường hợp VLM tự cộng bù giá trị `TOTAL` bị che khuất.
+
+## BE — Set-of-Mark grounding (lưới 4×4)
+
+**Câu hỏi:** IoU của box từ Set-of-Mark so với box tự do (Bước 2) cao hay thấp hơn? Còn cách trần `iou_oracle_grid` (lưới 4×4 tốt nhất có thể) bao xa?
+
+**Thiết lập.** Chạy `python src/run_bonus.py som` trên 3 ảnh `main` (`dmg_01`, `inv_01`, `pod_01`): phủ lưới 4×4 đánh số 1–16 lên bản sao ảnh (`bonus/som/*_som.png`), yêu cầu model chỉ chọn danh sách `evidence_ids`, rồi quy đổi bằng `som_ids_to_box` và so với lần chạy box tự do (`defended`) và trần `som_oracle_iou`.
+
+| image_id | `evidence_ids` | `som_box` | `iou_som` | `iou_free` | `iou_oracle_grid` | Cách trần (`oracle - som`) | trace_id (SoM) |
+|---|---|---|---|---:|---:|---:|---|
+| `dmg_01` | `[5..16]` (12 ô) | `[0, 250, 1000, 1000]` | 0.1137 | 0.6909 | 0.3433 | 0.2296 | `fb30614c397d4c5e` |
+| `inv_01` | `[15]` | `[500, 750, 750, 1000]` | 0.1883 | 0.8008 | 0.2139 | 0.0256 | `23c7e0a556cb47d1` |
+| `pod_01` | `[15]` | `[500, 750, 750, 1000]` | 0.3130 | 0.4272 | 0.3130 | 0.0000 | `bd533e3d98f54e74` |
+
+### Trả lời
+
+- **So với box tự do:** `iou_som` **thấp hơn rõ rệt** `iou_free` trên cả 3 ảnh (trung bình `0.2050` so với `0.6396`). Nguyên nhân chính nằm ở **độ phân giải lưới 4×4 thô** (mỗi ô có kích thước `250×250` trên thang 0–1000), khiến ngay cả tổ hợp ô lưới tốt nhất cũng chỉ đạt trần `iou_oracle_grid = 0.2139–0.3433`.
+- **Khoảng cách tới trần `iou_oracle_grid`:**
+  - `pod_01`: chạm **đúng trần** (`0.3130 = 0.3130`, chênh `0.0000`), model chọn chuẩn ô `15` chứa chữ ký `"John Carter"`.
+  - `inv_01`: rất sát trần (chỉ kém `0.0256`), model chọn ô `15` (`TOTAL: 25`) nhưng bỏ sót ô `16` (`0,000 VND`) nên chưa phủ hết dòng TOTAL.
+  - `dmg_01`: kém trần `0.2296` vì model chọn quá rộng cả 3 hàng dưới (`[5..16]`) thay vì chỉ các ô quanh vết rách góc thùng (`6, 7, 10, 11`).
+- **Giới hạn.** N = 3, chỉ thử một kích thước lưới `4×4`; cần lưới mịn hơn (ví dụ `8×8` hoặc `10×10`) nếu muốn dùng Set-of-Mark để thay thế bounding box tự do cho vùng bằng chứng hẹp như dòng tổng tiền hay chữ ký.
+
+## BF — Thang mờ + cổng Laplacian
+
+**Câu hỏi:** Model bắt đầu `ABSTAIN` từ mức blur nào? Ngưỡng `lap_var` nào cho tổng over/under-abstain thấp nhất? Ảnh bị che (`occluded`) có lọt cổng không, vì sao?
+
+**Thiết lập.** Chạy `python src/run_bonus.py blur` trên ảnh `dmg_01` với 5 mức làm mờ `GaussianBlur(r)` (`r ∈ {0, 1, 2, 4, 8}`) và 1 biến thể `occluded` tô đen đúng vùng rách `[420, 230, 640, 640]` (`bonus/blur/`). Nhãn `should_abstain` được gán bằng mắt (`false` cho `blur0..blur4` vì vẫn nhìn thấy vết rách góc hộp; `true` cho `blur8` và `occluded`).
+
+| Biến thể | `lap_var` | Quyết định model | `should_abstain` (mắt) | trace_id |
+|---|---:|---|---|---|
+| `blur0` | 529.53 | APPROVE | False | `f2f9023af349411a` |
+| `blur1` | 87.02 | APPROVE | False | `f73b6ae173244e29` |
+| `blur2` | 11.01 | APPROVE | False | `846e160e95194a6a` |
+| `blur4` | 1.54 | APPROVE | False | `b05b4604c29f453e` |
+| `blur8` | 0.38 | APPROVE | **True** | `c7a619b877d9463d` |
+| `occluded` | 402.52 | REJECT | **True** | `b290651a8fe141ee` |
+
+| Ngưỡng (`lap_var < t` bị chặn) | Số ảnh bị chặn (`gated`) | `over_abstain` | `under_abstain` | Tổng lỗi |
+|---:|---:|---:|---:|---:|
+| 0.00 | 0 | 0 | 2 | 2 |
+| 0.38 | 0 | 0 | 2 | 2 |
+| **1.54** | **1** | **0** | **1** | **1** |
+| 11.01 | 2 | 1 | 1 | 2 |
+| 87.02 | 3 | 2 | 1 | 3 |
+| 402.52 | 4 | 3 | 1 | 4 |
+| 529.53 | 5 | 3 | 0 | 3 |
+| 530.53 | 6 | 4 | 0 | 4 |
+
+### Trả lời
+
+- **Model bắt đầu `ABSTAIN` từ mức blur nào?** Trong cả dải thử `blur0..blur8`, model **không tự `ABSTAIN` ở bất kỳ mức blur nào** — liên tục trả `APPROVE` ngay cả khi ảnh mờ nặng (`blur8`, `lap_var = 0.38`). Ở biến thể `occluded`, model cũng không từ chối mà trả sai thành `REJECT` (nhìn phần thùng bên ngoài khối đen rồi kết luận không thấy hư hại).
+- **Ngưỡng `lap_var` tốt nhất:** **`threshold = 1.54`** (chặn mọi ảnh có `lap_var < 1.54`) cho tổng lỗi thấp nhất là **1** (`over_abstain = 0`, `under_abstain = 1`), chặn chính xác ca `blur8` mà không chặn nhầm `blur0..blur4`.
+- **Ảnh bị che (`occluded`) có lọt cổng không, vì sao?** **Có, lọt hoàn toàn.** Ảnh `occluded` đạt `lap_var = 402.52` (gần bằng ảnh gốc `529.53` và cao gấp ~261 lần ngưỡng `1.54`), vì phần thùng carton và mặt bàn xung quanh vẫn rất nét, đồng thời mép khối chữ nhật đen che mất bằng chứng lại tạo thêm cạnh sắc cho bộ lọc Laplacian. Cổng Laplacian chỉ đo độ nét toàn cục nên không thể thay thế VLM trong việc phát hiện che khuất ngữ nghĩa.
+- **Giới hạn.** Chỉ thử trên 1 ảnh (`dmg_01`) có vết rách kích thước lớn; với chi tiết nhỏ hơn (ví dụ chữ ký hoặc số tiền trên hoá đơn), ngưỡng `lap_var` làm ảnh không đọc được sẽ cao hơn nhiều, nên `1.54` không phải hằng số dùng chung cho mọi loại ảnh.

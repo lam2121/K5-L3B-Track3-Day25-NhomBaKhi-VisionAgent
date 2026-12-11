@@ -414,8 +414,29 @@ def som_ids_to_box(ids, rows: int = 4, cols: int = 4):
     - ids không phải list/tuple (None, số 6, chuỗi "16", dict...) -> None, không đoán ý model;
     - không còn id hợp lệ nào -> None.
     """
-    # TODO(student): implement theo docstring ở trên.
-    raise NotImplementedError("TODO: som_ids_to_box")
+    if not isinstance(ids, (list, tuple)):
+        return None
+    cells = som_cells(rows, cols)
+    boxes = []
+    for item in ids:
+        if isinstance(item, bool):
+            continue
+        if isinstance(item, int):
+            cid = item
+        elif isinstance(item, str) and item.strip().isdigit():
+            cid = int(item.strip())
+        else:
+            continue
+        if cid in cells:
+            boxes.append(cells[cid])
+    if not boxes:
+        return None
+    return [
+        min(b[0] for b in boxes),
+        min(b[1] for b in boxes),
+        max(b[2] for b in boxes),
+        max(b[3] for b in boxes),
+    ]
 
 
 def som_oracle_iou(gold_box, rows: int = 4, cols: int = 4) -> float:
@@ -440,8 +461,16 @@ def laplacian_variance(image: Image.Image) -> float:
     - PIL giữ nguyên pixel viền khi lọc -> cắt bỏ viền 1 px trước khi tính (ảnh < 3x3 trả 0.0);
     - trả về phương sai (population variance) của ảnh đã lọc, làm tròn 2 chữ số. Ảnh càng mờ -> càng nhỏ.
     """
-    # TODO(student): implement theo docstring ở trên.
-    raise NotImplementedError("TODO: laplacian_variance")
+    im = image.convert("L")
+    if max(im.size) > 1024:
+        im = im.copy()
+        im.thumbnail((1024, 1024), Image.LANCZOS)
+    w, h = im.size
+    if w < 3 or h < 3:
+        return 0.0
+    kernel = ImageFilter.Kernel((3, 3), [0, 1, 0, 1, -4, 1, 0, 1, 0], scale=8, offset=128)
+    filtered = im.filter(kernel).crop((1, 1, w - 1, h - 1))
+    return round(float(ImageStat.Stat(filtered).var[0]) * 64.0, 2)
 
 
 def blur_gate_table(rows: list[dict], thresholds) -> list[dict]:
