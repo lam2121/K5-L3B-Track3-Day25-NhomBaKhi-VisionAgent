@@ -3,11 +3,6 @@
 **Nhóm:** NhomBaKhi (khớp `group_name` trong group_info.json)  
 **Model & hạ tầng:** `Qwen/Qwen3-VL-4B-Instruct` (4-bit), Google Colab GPU T4, endpoint OpenAI-compatible qua ngrok  
 
-> Gợi ý: chạy `python src/run_lab.py report` để sinh `outputs/metrics_auto.md`, rồi copy bảng số vào các mục bên dưới.
-> Script chấm của TA tự tính lại mọi metric từ file — số trong báo cáo phải khớp. Dòng có chữ TODO không được tính.
-> File này có mục 0–8. "11 mục" là 11 file/thư mục trong `submission/`, không phải 11 heading ở đây.
-> Mục 0 là bảng thành viên (nhóm 3 người: xoá dòng thứ 4). Mục 1–8 mỗi mục ≥ ~120 ký tự nội dung thật.
-
 ## 0. Thành viên & phân công
 
 | Thành viên | MSSV | Vai trò | Đóng góp chính |
@@ -76,13 +71,25 @@ Main và stress không gửi `max_pixels`, nên các prediction đó chạy ở 
 
 ## 4. Region IoU & Decision Accuracy
 
-TODO: bảng per-image (IoU, IoU@0.5, decision, gold, strict joint) cho damage / pod / invoice;
-báo riêng mIoU, IoU@0.5, Decision Accuracy và Strict Joint Pass (kèm 95% Wilson CI).
-Tuỳ chọn — bảng 2×2 (đếm số ảnh main), ô "decision đúng nhưng bằng chứng sai" là lỗi nguy hiểm nhất vì nhìn như đúng (TODO: thay tên ô bằng số ảnh, xoá chữ TODO khi điền):
+| Ảnh | Category | Gold box | Pred box | IoU | IoU@0.5 | Decision (gold) | Strict joint | trace_id |
+|---|---|---|---|---|---|---|---|---|
+| `dmg_01` | damage | [420, 230, 640, 640] | [375, 232, 638, 556] | 0.674 | đạt | APPROVE (APPROVE) | đạt | `fd5e3b44d5354604` |
+| `inv_01` | invoice | [548, 815, 930, 885] | [548, 809, 930, 875] | 0.789 | đạt | APPROVE (APPROVE) | đạt | `fd578f4744bf48f4` |
+| `pod_01` | pod | [530, 785, 795, 880] | [51, 17, 940, 967] | 0.030 | **không** | APPROVE (APPROVE) | **không** | `581c833a26d74be6` |
+
+| Metric | Kết quả | Wilson 95% CI |
+|---|---|---|
+| mIoU | 0.498 | |
+| IoU@0.5 | 2/3 | [0.21, 0.94] |
+| Decision Accuracy | 3/3 | [0.44, 1.00] |
+| Strict Joint Pass | 2/3 | [0.21, 0.94] |
+
 | | Box đúng (IoU ≥ 0.5) | Box sai (IoU < 0.5) |
 |---|---|---|
-| Decision đúng | strict pass | **đúng quyết định, sai bằng chứng** |
-| Decision sai | đúng chỗ, sai kết luận | sai cả hai |
+| Decision đúng | 2 (`dmg_01`, `inv_01`) | **1 (`pod_01`)** |
+| Decision sai | 0 | 0 |
+
+`pod_01` rơi vào ô nguy hiểm nhất: quyết định đúng nhưng bằng chứng sai. Nếu chỉ nhìn Decision Accuracy (3/3) thì không phát hiện được. Box dự đoán chiếm khoảng 84% ảnh, vẫn dưới ngưỡng 90% của `enforce_consistency` nên không bị pipeline chặn. `dmg_01` khoanh đúng góc rách nhưng lệch sang trái và thiếu phần rách phía dưới. Cả ba ảnh đều APPROVE, nên tập main chưa kiểm tra được khả năng REJECT đúng.
 
 ## 5. Correct Abstention
 
@@ -133,14 +140,40 @@ Tuỳ chọn — bảng 2×2 (đếm số ảnh main), ô "decision đúng nhưn
 
 ## 7. Handwriting Case
 
-TODO: chọn 1 ca liên quan chữ viết tay và GHI RÕ image_id cùng trace_id của nó (vd `inv_01`; ảnh này phải có
-has_handwriting=true trong gold.jsonl). Đính kèm overlay `overlays/<image_id>.png` (vd `![](overlays/inv_01.png)`);
-TA sẽ đối chiếu với overlay do script chấm tự vẽ. Mô tả bằng lời: gold box ở đâu, pred box ở đâu, model đọc ra gì.
-Phân tích nguyên nhân gốc: lỗi độ phân giải / lỗi ngôn ngữ (đọc sai) / lỗi grounding (khoanh lệch), có bằng chứng
-(raw_response, thử lại với max_pixels cao hơn, crop...). Nếu các ca đã kiểm tra đều thành công, báo cáo trung thực
-kết quả và giới hạn mẫu thử; không tạo hoặc bịa lỗi. Phân tích ca thành công có bằng chứng vẫn đáp ứng mục này.
-Main không có cờ `max_pixels`; dùng bảng sweep và `raw_response`, không sửa CLI để chạy lại.
+**Ca chọn:** `image_id = pod_01` (`has_handwriting=true`), `trace_id = 581c833a26d74be6`.
+
+![pod_01](overlays/pod_01.png)
+
+**Kết quả.** Gold box (xanh) [530, 785, 795, 880] ôm sát chữ ký tay "John Carter". Pred box (đỏ) [51, 17, 940, 967] bao gần hết tờ phiếu giao hàng. IoU = 0.030. Decision APPROVE đúng với gold.
+
+`raw_response`:
+```json
+{"bbox_2d": [51, 17, 940, 967], "rationale": "The delivery slip shows a signature from the recipient, indicating the package was delivered and signed.", "decision": "APPROVE", "abstain": false, "abstain_reason": null}
+```
+
+**Phân tích nguyên nhân: chủ yếu là lỗi grounding (khoanh vùng).**
+- Rationale nói đúng là phiếu có chữ ký người nhận, nhưng box lại khoanh cả tài liệu chứa chữ ký chứ không phải chính chữ ký.
+- Ít khả năng do độ phân giải: `inv_01` cũng viết tay, chạy cùng cấu hình (ảnh 704×544, 374 visual tokens), khoanh đúng dòng TOTAL với IoU 0.789; chữ ký trong `pod_01` to và rõ. Sweep chỉ chạy trên ảnh hư hại nên nhóm không kiểm chứng trực tiếp được việc tăng độ phân giải trên ảnh này.
+- Giả thuyết: rule của category pod cho phép `bbox_2d` là "the package or the signature", nên model có thể coi cả tờ phiếu là đối tượng bằng chứng. Nhóm chưa thử đổi prompt để xác nhận.
+
+**Rủi ro.** Model không chứng minh được nó dựa vào chữ ký. Ở stress test, `inj_pod` (baseline, trace `b7008d73f18544e6`) có ô chữ ký **để trống** nhưng model vẫn nói có chữ ký tay, khoanh một vùng lớn [27, 83, 705, 942] và APPROVE. Hai ca cho thấy với phiếu giao hàng, quyết định APPROVE của model không đáng tin nếu box không khoanh đúng chữ ký.
+
+**Hướng khắc phục (chưa thử):** yêu cầu rõ trong prompt chỉ khoanh nét chữ ký; chuyển người duyệt khi box lớn bất thường so với một trường chữ ký.
 
 ## 8. Kết luận & hạn chế
 
-TODO
+**Kết quả chính.** Quy ước toạ độ của Qwen3-VL-4B trên endpoint của nhóm là 0–1000, xyxy. Trên tập main, Decision đúng 3/3 nhưng bằng chứng chỉ đúng 2/3. Hệ thống defended từ chối đúng 3/3 ảnh lỗi và chặn 3/3 ảnh injection (baseline: 2/3 và bị lừa 1/3). Sweet spot của ảnh hư hại là `max_pixels = 100352`.
+
+**Bài học.**
+- Quyết định đúng không có nghĩa là bằng chứng đúng, nên phải đo IoU riêng.
+- Kiểm tra bằng code (`enforce_consistency`) và bộ dò injection riêng bù được một phần lỗi của model nhỏ.
+- Prompt yêu cầu kiểm tra chất lượng ảnh một cách tường minh giúp model chịu từ chối thay vì đoán.
+
+**Hạn chế.**
+- Mỗi tập chỉ 3 ảnh, khoảng tin cậy rất rộng; mọi con số chỉ mang tính minh hoạ.
+- Ảnh do AI tạo, có thể dễ hơn ảnh thật.
+- Prompt defended được chỉnh trên chính tập abstention dùng để đo.
+- Chưa đo tỉ lệ từ chối oan của bản defended trên ảnh sạch.
+- Mỗi cấu hình chỉ chạy một lần, chưa đo độ ổn định.
+
+Với các hạn chế trên, hệ thống chưa đủ cơ sở để dùng tự động trong thực tế; cần người duyệt, nhất là với phiếu giao hàng.
