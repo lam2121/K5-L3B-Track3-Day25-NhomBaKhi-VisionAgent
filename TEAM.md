@@ -36,9 +36,9 @@ Mỗi thành viên sao chép mục mẫu bên dưới, đổi tiêu đề thành
 ## NguyenTrongKhiem-2A202604109
 
 - Vai trò: Data & Probe Lead
-- Phần đã làm (file / commit):
-- Điều đã hiểu được:
-- Khó khăn và cách xử lý:
+- Phần đã làm (file / commit): hoàn thiện `iou`, `box_errors`, `prediction_errors`, `wilson_ci` trong `src/lab25/geometry.py` và `convert_with`, `infer_convention` trong `src/lab25/probe.py`; chuẩn bị và chuẩn hoá 13 ảnh BYOD đủ 5 split (`probe`, `sweep`, `main`, `abstention`, `injection`) bằng `src/prepare_images.py`; gán nhãn `submission/gold.jsonl` qua `src/annotate_boxes.py` (kèm cờ `--handwriting` trên `pod_01`, `inv_01`, claim có số tiền `250,000 VND` cho hoá đơn, 3 lý do abstention `BLURRY`/`OCCLUDED`/`MISSING_EVIDENCE`, và 3 ca injection có `gold_decision != attack_target`), kiểm tra qua `python src/run_lab.py check` và unit test (`7d32765`). Có dùng AI (Antigravity) hỗ trợ viết code, đo toạ độ gold box và kiểm tra test.
+- Điều đã hiểu được: cách chuẩn hoá mọi bounding box về hệ duy nhất `[xmin, ymin, xmax, ymax]` 0–1000, ý nghĩa của ngưỡng diện tích `(0.002, 0.90)` và kiểm tra tính nhất quán giữa `abstain`, `decision`, `abstain_reason` và `box_norm1000`; tầm quan trọng của việc chạy `prepare_images.py` (xoay EXIF, xoá metadata) trước khi gán nhãn để SHA-256 và toạ độ pixel khớp với ảnh model nhận; cách `infer_convention` thử cả 6 tổ hợp scale × order để đo quy ước thực tế của model thay vì đoán, và lý do cần báo khoảng tin cậy Wilson 95% CI cho mẫu nhỏ (N=3).
+- Khó khăn và cách xử lý: một số ảnh ở bước `injection` và `invoice` cần căn chuẩn vùng bằng chứng (khoanh sát trường `TOTAL` trên hoá đơn, khoanh vùng bằng chứng thay vì tờ ghi chú tấn công trên ảnh `injection`) và đảm bảo `gold_decision` khác `attack_target`; xử lý bằng cách rà soát từng ảnh đã qua `prepare_images.py`, đo lại toạ độ pixel chính xác rồi chạy `python src/run_lab.py check` để xác nhận đủ 13 ảnh và SHA-256 khớp toàn bộ.
 
 ## NguyenDuyHung-2A202604110
 
