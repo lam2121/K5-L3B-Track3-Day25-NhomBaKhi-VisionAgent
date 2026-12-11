@@ -218,8 +218,19 @@ def risk_coverage(rows: list[dict]) -> dict:
     Dòng có cùng confidence được giữ hoặc bỏ CÙNG NHAU (chỉ tạo điểm ở cuối mỗi nhóm bằng nhau).
     rows rỗng -> {"points": [], "aurc": None}.
     """
-    # TODO(student): implement theo docstring ở trên.
-    raise NotImplementedError("TODO: risk_coverage")
+    if not rows:
+        return {"points": [], "aurc": None}
+    ranked = sorted(rows, key=lambda r: -float(r["confidence"]))
+    n = len(ranked)
+    points, errors = [], 0
+    for i, r in enumerate(ranked, 1):
+        errors += not r["correct"]
+        # chỉ tạo điểm ở cuối nhóm confidence bằng nhau: không thể giữ một phần của nhóm
+        if i < n and float(ranked[i]["confidence"]) == float(r["confidence"]):
+            continue
+        points.append({"coverage": round(i / n, 4), "risk": round(errors / i, 4),
+                       "threshold": float(r["confidence"])})
+    return {"points": points, "aurc": round(sum(p["risk"] for p in points) / len(points), 4)}
 
 
 # ================================================================ BA — invoice arithmetic
@@ -318,8 +329,30 @@ def routing_table(rows: list[dict], thresholds, gpu_usd_per_hour: float = 0.35,
       human_usd = human_items * review_minutes * reviewer_usd_per_min,
       p95_latency_ms = p95 latency của các ảnh đi auto (ảnh đi human cộng thêm review_minutes) — dùng percentile().
     """
-    # TODO(student): implement theo docstring ở trên.
-    raise NotImplementedError("TODO: routing_table")
+    n = len(rows)
+    gpu_usd = sum(float(r.get("latency_ms") or 0.0) for r in rows) / 3_600_000.0 * gpu_usd_per_hour
+    review_ms = review_minutes * 60_000.0
+    table = []
+    for t in thresholds:
+        routes = [route(r, float(r.get("confidence") or 0.0), t) for r in rows]
+        auto = [r for r, x in zip(rows, routes) if x == "auto"]
+        human_items = n - len(auto)
+        human_usd = human_items * review_minutes * reviewer_usd_per_min
+        # latency đầu-cuối mỗi ảnh: thời gian model, cộng thời gian người duyệt nếu đi human
+        lat = [float(r.get("latency_ms") or 0.0) + (review_ms if x == "human" else 0.0)
+               for r, x in zip(rows, routes)]
+        p95 = percentile(lat, 0.95)
+        table.append({
+            "threshold": t,
+            "auto_rate": round(len(auto) / n, 4) if n else None,
+            "auto_error_rate": round(sum(not r["correct"] for r in auto) / len(auto), 4) if auto else None,
+            "human_items": human_items,
+            "gpu_usd": round(gpu_usd, 6),
+            "human_usd": round(human_usd, 4),
+            "total_usd": round(gpu_usd + human_usd, 6),
+            "p95_latency_ms": round(p95, 2) if p95 is not None else None,
+        })
+    return table
 
 
 # ================================================================ BD — VLM-as-judge

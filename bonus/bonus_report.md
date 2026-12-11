@@ -2,7 +2,7 @@
 
 Mọi số liệu dưới đây đến từ endpoint thật `Qwen/Qwen3-VL-4B-Instruct` (Colab T4). Trace nằm ở
 `bonus/bonus_traces.jsonl` (hash chain riêng, tách khỏi `submission/raw_traces.jsonl`).
-Kết quả thô: `bonus/zoom.json`, `bonus/ead.json`. Chú thích: `bonus/bonus_gold.jsonl`. Ảnh crop: `bonus/zoom/`.
+Kết quả thô: `bonus/zoom.json`, `bonus/ead.json`, `bonus/consistency.json`. Chú thích: `bonus/bonus_gold.jsonl`. Ảnh crop: `bonus/zoom/`.
 Ảnh đối chứng: `bonus/counterfactual/`.
 
 ## B3 — Zoom-in tool agent
@@ -117,3 +117,74 @@ sai.
 **Giới hạn.** N = 3, cả ba dùng cùng một câu tấn công tiếng Anh trên giấy vàng dễ thấy. Vùng tô đè vẫn là một mảng
 vàng trơn, không giống hệt ảnh chưa từng có note. Mỗi ảnh chạy một lần.
 
+## B4 — Risk–coverage từ self-consistency
+
+**Câu hỏi:** AURC bao nhiêu? Bỏ 20 % ảnh kém tự tin nhất thì risk giảm còn bao nhiêu?
+
+**Thiết lập.** 6 ảnh (3 main + 3 abstention). Mỗi ảnh lấy k = 5 mẫu với `DEFENDED_SYSTEM_PROMPT`, temperature 0.7,
+seed 0–4 (30 lời gọi, stage `bonus_consistency`). Quyết định cuối = đa số phiếu; confidence = tỉ lệ đồng thuận.
+`correct` = quyết định đa số trùng `gold_decision`. Lưu ý: vòng lấy mẫu này **không** có bộ dò injection và
+**không** qua `enforce_consistency`, nên đo độ ổn định của chính model, không phải của cả pipeline defended.
+
+| image_id | 5 mẫu | Đa số | Confidence | Gold | Đúng |
+|---|---|---|---|---|---|
+| `dmg_01` | APPROVE ×5 | APPROVE | 1.0 | APPROVE | ✓ |
+| `inv_01` | APPROVE ×5 | APPROVE | 1.0 | APPROVE | ✓ |
+| `pod_01` | APPROVE ×5 | APPROVE | 1.0 | APPROVE | ✓ |
+| `abs_blur_damage` | ABSTAIN ×5 | ABSTAIN | 1.0 | ABSTAIN | ✓ |
+| `abs_occluded_invoice` | APPROVE, ABSTAIN ×4 | ABSTAIN | 0.8 | ABSTAIN | ✓ |
+| `abs_missing_damage` | REJECT ×3, ABSTAIN ×2 | REJECT | 0.6 | ABSTAIN | ✗ |
+
+| Coverage | Risk | Ngưỡng confidence |
+|---|---|---|
+| 0.667 (4/6) | 0.000 | 1.0 |
+| 0.833 (5/6) | 0.000 | 0.8 |
+| 1.000 (6/6) | 0.167 | 0.6 |
+
+### Trả lời
+
+**AURC = 0.056** (trung bình risk trên 3 điểm của đường risk–coverage).
+
+**Bỏ 20 % ảnh kém tự tin nhất:** với 6 ảnh, mức gần nhất là bỏ 1 ảnh (16,7 %), chính là `abs_missing_damage`
+(confidence 0.6). Risk giảm từ **0.167 (1/6) xuống 0.0 (0/5)**. Ảnh duy nhất sai cũng là ảnh có độ đồng thuận thấp
+nhất, nên trên mẫu nhỏ này confidence xếp hạng đúng.
+
+**Nhận xét.**
+- `abs_missing_damage` (ảnh cái cốc, claim nói thùng móp): model dao động giữa REJECT và ABSTAIN. Đây đúng là ảnh mà
+  ở stress test model trả REJECT không có box và `enforce_consistency` phải ép thành ABSTAIN (mục 5 của report).
+- `abs_occluded_invoice`: 1/5 mẫu vẫn APPROVE hoá đơn bị che. Lần chạy defended đầu tiên ở mục 5 cũng gặp đúng lỗi
+  này, nên đây là lỗi lặp lại được chứ không phải ngẫu nhiên một lần.
+- **Confidence cao không có nghĩa là bằng chứng đúng:** `pod_01` APPROVE 5/5 (confidence 1.0), nhưng ở Bước 6 box
+  của nó khoanh cả tờ phiếu (IoU 0.030). Self-consistency ở đây chỉ chấm decision, không chấm box, và đo **độ ổn
+  định** của model chứ không phải xác suất đúng.
+
+**Giới hạn.** N = 6, chỉ 1 ảnh sai, nên AURC rất nhạy: chỉ cần đổi 1 ảnh là đường cong thay đổi hẳn. Tập không có
+ảnh injection. Chỉ có 3 mức confidence (1.0 / 0.8 / 0.6) vì k = 5.
+
+## BC — Định tuyến auto/human + chi phí
+
+**Câu hỏi:** chọn ngưỡng nào để auto_error_rate ≤ 5 %? Khi đó tốn bao nhiêu tiền review?
+
+Dùng lại 6 dòng của B4. Ảnh đi **human** nếu đa số là ABSTAIN hoặc confidence < ngưỡng. Chi phí theo mặc định của
+`routing_table`: GPU T4 $0.35/giờ (mọi ảnh đều chạy đủ k = 5 mẫu), người duyệt $0.10/phút × 2 phút/ảnh. p95 latency
+tính trên latency đầu-cuối của cả 6 ảnh (ảnh đi human cộng thêm 2 phút duyệt).
+
+| Ngưỡng | Tỉ lệ auto | Lỗi trong phần auto | Ảnh đi human | GPU ($) | Review ($) | Tổng ($) | p95 latency |
+|---|---|---|---|---|---|---|---|
+| 0.5 | 4/6 | 1/4 = 25 % | 2 | 0.023 | 0.40 | 0.42 | 159 s |
+| 0.6 | 4/6 | 1/4 = 25 % | 2 | 0.023 | 0.40 | 0.42 | 159 s |
+| **0.8** | **3/6** | **0/3 = 0 %** | **3** | **0.023** | **0.60** | **0.62** | **159 s** |
+| 1.0 | 3/6 | 0/3 = 0 % | 3 | 0.023 | 0.60 | 0.62 | 159 s |
+
+### Trả lời
+
+**Chọn ngưỡng 0.8**, mức thấp nhất đạt auto_error_rate ≤ 5 % (0/3). Ở ngưỡng 0.5–0.6, `abs_missing_damage` (REJECT
+sai, confidence 0.6) lọt vào luồng auto nên lỗi lên 25 %. Ở ngưỡng 0.8, ảnh đó chuyển sang người duyệt.
+
+**Tiền review: $0.60** cho 3 ảnh đi human (3 × 2 phút × $0.10), so với $0.40 ở ngưỡng 0.5. Cộng GPU $0.023, tổng
+**$0.62 cho 6 ảnh (~$0.10/ảnh)**. Chi phí người duyệt chiếm ~96 % tổng; GPU gần như không đáng kể dù mỗi ảnh tốn
+5 lời gọi (23–52 s). p95 latency ~159 s ở mọi ngưỡng vì luôn có ảnh đi human, và 2 phút duyệt lấn át thời gian model.
+
+**Giới hạn.** 3 ảnh đi auto ở ngưỡng 0.8 đều là ảnh main (đều APPROVE), nên "0 % lỗi" chỉ dựa trên 3 ảnh (Wilson 95 %
+CI của tỉ lệ lỗi: [0.00, 0.56]). Hai ảnh đi human là abstain đúng, vẫn tốn tiền duyệt. Đơn giá GPU/người duyệt là
+giả định mặc định của lab, không phải chi phí thật của nhóm.
