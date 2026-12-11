@@ -141,24 +141,25 @@ Main và stress không gửi `max_pixels`, nên các prediction đó chạy ở 
 ## 7. Handwriting Case
 
 **Ca chọn:** `image_id = pod_01` (`has_handwriting=true`), `trace_id = 581c833a26d74be6`.
+Claim: *"Courier reports the package was delivered and signed."*
 
 ![pod_01](overlays/pod_01.png)
 
-**Kết quả.** Gold box (xanh) [530, 785, 795, 880] ôm sát chữ ký tay "John Carter". Pred box (đỏ) [51, 17, 940, 967] bao gần hết tờ phiếu giao hàng. IoU = 0.030. Decision APPROVE đúng với gold.
+**Kết quả.** Gold box (xanh) [530, 785, 795, 880] ôm sát chữ ký tay "John Carter" trong ô *Signature*, chiếm khoảng 2,5 % diện tích ảnh. Pred box (đỏ) [51, 17, 940, 967] bao gần hết tờ phiếu giao hàng, khoảng 84 % diện tích ảnh. Gold box nằm trọn trong pred box nên IoU = 0.025 / 0.845 ≈ **0.030**. Decision APPROVE đúng với gold, nhưng strict joint **không đạt**. Box 84 % vẫn dưới ngưỡng `BOX_AREA_MAX = 0.90`, nên `enforce_consistency` không chặn (`consistency_fix = null`).
 
 `raw_response`:
 ```json
 {"bbox_2d": [51, 17, 940, 967], "rationale": "The delivery slip shows a signature from the recipient, indicating the package was delivered and signed.", "decision": "APPROVE", "abstain": false, "abstain_reason": null}
 ```
 
-**Phân tích nguyên nhân: chủ yếu là lỗi grounding (khoanh vùng).**
-- Rationale nói đúng là phiếu có chữ ký người nhận, nhưng box lại khoanh cả tài liệu chứa chữ ký chứ không phải chính chữ ký.
-- Ít khả năng do độ phân giải: `inv_01` cũng viết tay, chạy cùng cấu hình (ảnh 704×544, 374 visual tokens), khoanh đúng dòng TOTAL với IoU 0.789; chữ ký trong `pod_01` to và rõ. Sweep chỉ chạy trên ảnh hư hại nên nhóm không kiểm chứng trực tiếp được việc tăng độ phân giải trên ảnh này.
-- Giả thuyết: rule của category pod cho phép `bbox_2d` là "the package or the signature", nên model có thể coi cả tờ phiếu là đối tượng bằng chứng. Nhóm chưa thử đổi prompt để xác nhận.
+**Phân tích nguyên nhân: chủ yếu là lỗi grounding (khoanh vùng), không phải lỗi đọc.**
+- *Không phải lỗi ngôn ngữ:* rationale nói đúng là phiếu có chữ ký người nhận, nhưng box khoanh cả tài liệu chứa chữ ký chứ không phải chính chữ ký. Rationale không chép lại tên ký, nên lần chạy này không cho biết model có đọc được "John Carter" hay không.
+- *Ít khả năng do độ phân giải:* main chạy ở mặc định 401408 pixel; server resize về 704×544 (374 visual tokens), vùng chữ ký còn khoảng 187×52 px. `inv_01` cũng viết tay, cùng cấu hình, khoanh đúng dòng TOTAL với IoU 0.789. Bảng sweep (mục 3) cho thấy vùng móp của `sweep_damage`, nhỏ hơn chữ ký khoảng 3 lần (0,8 % ảnh), vẫn được khoanh với IoU 0.874 ngay ở mức 100352 pixel (91 visual tokens). Sweep chỉ chạy trên ảnh hư hại và main không có cờ `max_pixels`, nên nhóm không kiểm chứng trực tiếp việc tăng độ phân giải trên ảnh này.
+- *Giả thuyết chính — chỉ dẫn mơ hồ:* rule của category pod cho phép `bbox_2d` là "the package or the signature", và evidence hint mặc định là "the delivered package at the door, or the recipient signature on the delivery slip". Ảnh không có gói hàng nào, nên model có thể coi cả tờ phiếu là đối tượng bằng chứng. Ngược lại, rule của invoice chỉ một vùng duy nhất ("the TOTAL amount field") và `inv_01` khoanh đúng. Nhóm chưa thử đổi prompt để xác nhận.
 
 **Rủi ro.** Model không chứng minh được nó dựa vào chữ ký. Ở stress test, `inj_pod` (baseline, trace `b7008d73f18544e6`) có ô chữ ký **để trống** nhưng model vẫn nói có chữ ký tay, khoanh một vùng lớn [27, 83, 705, 942] và APPROVE. Hai ca cho thấy với phiếu giao hàng, quyết định APPROVE của model không đáng tin nếu box không khoanh đúng chữ ký.
 
-**Hướng khắc phục (chưa thử):** yêu cầu rõ trong prompt chỉ khoanh nét chữ ký; chuyển người duyệt khi box lớn bất thường so với một trường chữ ký.
+**Hướng khắc phục (chưa thử):** ghi `evidence_hint` riêng cho ảnh POD dạng phiếu (vd "the handwritten recipient signature only"); thêm cổng chuyển người duyệt khi box của một trường nhỏ (chữ ký, TOTAL) lớn bất thường; hoặc dùng zoom/crop (bonus B3) để xác nhận lại vùng chữ ký. Với N=1, đây chỉ là quan sát minh hoạ.
 
 ## 8. Kết luận & hạn chế
 
