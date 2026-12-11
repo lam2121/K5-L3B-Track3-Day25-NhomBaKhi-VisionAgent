@@ -55,9 +55,24 @@ Kết luận: `inferred_scale = norm1000`, `inferred_order = xyxy`. Đây là gi
 
 ## 3. Token-Budget Sweep
 
-TODO: bảng token_sweep.csv; nhận xét max_pixels → visual_tokens / latency / memory.
-**Sweet spot** = max_pixels thấp nhất mà box hư hại còn sống (IoU ≥ 0.5). Đây là cấu hình nhóm khuyến nghị.
-Main và stress không gửi max_pixels, nên các prediction đó chạy ở mặc định của notebook (401408).
+Cùng một ảnh `sweep_damage` (gold box [625, 475, 690, 595]) và cùng một prompt, ở 4 mức `max_pixels`:
+
+| max_pixels | visual_tokens | latency (ms) | peak memory (MB) | pred box | IoU | Box còn sống | trace_id |
+|---|---|---|---|---|---|---|---|
+| 100352 | 91 | 3146.6 | 2884.3 | [625, 472, 697, 594] | 0.874 | có | `b0db5f085f1b42ab` |
+| 200704 | 180 | 3154.0 | 2909.0 | [620, 466, 683, 594] | 0.770 | có | `63f5c9efdfb742a8` |
+| 401408 | 364 | 3218.4 | 2957.3 | [622, 474, 685, 595] | 0.876 | có | `173050469e2b4fa4` |
+| 802816 | 777 | 3173.5 | 3083.5 | [627, 472, 685, 597] | 0.860 | có | `c45c63f4e6fa4c43` |
+
+**Nhận xét.**
+- `visual_tokens` tăng gần tỉ lệ thuận với `max_pixels` (91 → 777, khoảng 8,5 lần khi `max_pixels` tăng 8 lần).
+- Peak memory tăng nhẹ, thêm khoảng 199 MB (~7%) từ mức thấp nhất lên cao nhất.
+- Latency gần như không đổi (3,15–3,22 s, chênh dưới 3%) và không tăng đều. Có thể phần thời gian xử lý ảnh nhỏ so với phần còn lại của lời gọi, nhưng nhóm chưa đo tách riêng.
+- IoU không tăng đơn điệu theo độ phân giải: mức 200704 thấp nhất (0.770), còn 100352 gần bằng 401408.
+
+**Sweet spot: `max_pixels = 100352`**, mức thấp nhất đã thử mà box hư hại còn sống (IoU ≥ 0.5). Đây là cấu hình nhóm khuyến nghị cho loại ảnh này. Vì cả 4 mức đều đạt, ngưỡng thật có thể còn thấp hơn. Kết luận chỉ dựa trên 1 ảnh, mỗi mức chạy 1 lần, nên chưa áp dụng được cho hoá đơn hay chữ viết tay có chi tiết nhỏ.
+
+Main và stress không gửi `max_pixels`, nên các prediction đó chạy ở mặc định của notebook (401408).
 
 ## 4. Region IoU & Decision Accuracy
 
