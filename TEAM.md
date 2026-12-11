@@ -43,9 +43,9 @@ Mỗi thành viên sao chép mục mẫu bên dưới, đổi tiêu đề thành
 ## NguyenDuyHung-2A202604110
 
 - Vai trò: Core Pipeline Lead
-- Phần đã làm (file / commit):
-- Điều đã hiểu được:
-- Khó khăn và cách xử lý:
+- Phần đã làm (file / commit): viết `enforce_consistency` trong `src/lab25/pipeline.py` và `norm1000_to_pixels`, `draw_overlay` trong `src/lab25/overlay.py` (`4a0bebf`); chạy convention probe, điền `submission/converter.py` theo kết quả đo norm1000/xyxy (`736953b`); chạy `main` và `overlays`, kiểm tra box tái dựng được từ trace và hash chain trước khi push (`f6b4c5b`); viết mục 7 (ca chữ viết tay `pod_01`) của `report.md`, gộp với bản của Duy (`0ea3959`). Có dùng AI (Claude Code) hỗ trợ viết code và soạn báo cáo.
+- Điều đã hiểu được: pipeline phải tự kiểm tra và sửa đầu ra của model (model abstain mà vẫn trả box, decision không hợp lệ, box suy biến) và ghi lại `consistency_fix` để truy vết; quy ước toạ độ phải đo trên endpoint chứ không đoán theo tài liệu; quyết định đúng chưa chắc bằng chứng đúng — `pod_01` APPROVE đúng nhưng IoU chỉ 0.03 vì model khoanh cả tờ phiếu, và box 84 % ảnh vẫn lọt qua ngưỡng diện tích 0.90 nên kiểm tra hình học không thay được việc đo IoU; hash chain buộc cả nhóm chạy model tuần tự trên một máy.
+- Khó khăn và cách xử lý: `enforce_consistency` cần `box_errors` khi `geometry.py` chưa xong, nên kiểm tra tạm bằng một bản `box_errors` viết theo docstring ngoài repo, đợi Khiêm push rồi chạy lại test thật; nhãn GOLD trên overlay bị caption che khi box sát mép trên, sửa để nhãn tự né caption; nhiều người cùng sửa `report.md` gây xung đột khi push, xử lý bằng cách gộp nội dung hai bản thay vì ghi đè; luôn `git pull` trước khi chạy model và push trace ngay sau đó để không gãy chuỗi hash.
 
 ## VuLuongDuy-2A202603945
 
