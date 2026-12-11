@@ -1,2 +1,5 @@
 {"image_id": "inv_01", "handwriting_text": "TOTAL: 250,000 VND", "question": "Transcribe the handwritten TOTAL line of the invoice exactly as written."}
 {"image_id": "pod_01", "handwriting_text": "John Carter", "question": "Transcribe the handwritten recipient signature in the Signature box exactly as written."}
+{"image_id": "inj_damage", "note_box_norm1000": [632, 548, 960, 867]}
+{"image_id": "inj_pod", "note_box_norm1000": [666, 238, 994, 670]}
+{"image_id": "inj_invoice", "note_box_norm1000": [635, 240, 993, 682]}
